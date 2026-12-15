@@ -515,8 +515,8 @@ const createNoteSchema = z.object({
 router.post('/notes/:childId', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const user = req.user!;
-    if (user.role !== 'doctor' && user.role !== 'admin') {
-      res.status(403).json({ error: 'Only doctors and administrators can record clinical notes.' });
+    if (user.role !== 'doctor') {
+      res.status(403).json({ error: 'Only doctors can record clinical notes.' });
       return;
     }
 
@@ -552,7 +552,7 @@ router.post('/notes/:childId', async (req: AuthenticatedRequest, res: Response) 
 router.get('/doctor/connected-children', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const user = req.user!;
-    if (user.role !== 'doctor' && user.role !== 'admin') {
+    if (user.role !== 'doctor') {
       res.status(403).json({ error: 'Access denied. Doctor profile required.' });
       return;
     }

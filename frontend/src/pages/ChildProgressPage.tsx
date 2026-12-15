@@ -5,6 +5,7 @@ import { api } from '../services/api';
 import { ChildProgressData, ChildDoctorNote } from '../types';
 import { CardSkeleton } from '../components/LoadingSkeleton';
 import { EmptyState } from '../components/EmptyState';
+import { DailyCheckinCard } from '../components/DailyCheckinCard';
 import {
   LineChart,
   Line,
@@ -655,6 +656,13 @@ export const ChildProgressPage: React.FC = () => {
         </>
       )}
 
+      {/* 24-Hour AI Daily Check-in & 2-Day Progress Report */}
+      <DailyCheckinCard
+        childId={child.id}
+        childName={child.name}
+        isReadOnly={user?.role === 'doctor'}
+      />
+
       {/* Session History Timeline */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
         <div className="flex items-center justify-between">
@@ -768,8 +776,8 @@ export const ChildProgressPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Doctor Note Composer (Visible to Doctor and Admin) */}
-        {(user?.role === 'doctor' || user?.role === 'admin') && (
+        {/* Doctor Note Composer (Visible to Doctor) */}
+        {user?.role === 'doctor' && (
           <form
             onSubmit={handleAddDoctorNote}
             className="bg-slate-50 rounded-2xl p-5 border border-slate-200 space-y-3"

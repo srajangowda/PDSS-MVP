@@ -21,7 +21,7 @@ The platform centers around this loop:
 ## 2. System Architecture
 
 ```text
-       [ Parent / Doctor / Admin ]
+       [ Parent / Doctor ]
                          │
                  HTTPS (Port 3000)
                          │
@@ -55,7 +55,6 @@ The platform centers around this loop:
 | :--- | :--- |
 | **Parent** | Register, add and manage own children, complete screening, view results, access AI explanations, find doctors and screening camps, submit direct referral requests, track follow-ups. |
 | **Doctor** | Access Doctor Consultation Portal, review incoming referrals with non-disclosing PII summaries, confirm/accept appointments, coordinate consultations. |
-| **Admin** | Full system administration, clinic directory maintenance, camp schedule management, audit oversight. |
 
 ---
 

@@ -1,6 +1,11 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { config } from '../utils/config.js';
-import { AIExplanation, DomainScore, RiskLevel } from '../types/index.js';
+import {
+  AIExplanation,
+  DailyCheckinQuestion,
+  DomainScore,
+  RiskLevel,
+} from '../types/index.js';
 
 export interface ExplainScreeningInput {
   screeningId: string;
@@ -311,6 +316,254 @@ export function getDeterministicProgressSummaryFallback(
     summary_kn,
     key_changes: keyChanges.length > 0 ? keyChanges : ['Consistent milestone tracking recorded across screening sessions.'],
     disclaimer: 'This is a pre-screening summary, not a medical diagnosis.',
+  };
+}
+
+// --- 24-Hour Daily Care & Observation Question Generation ---
+
+export interface DailyCheckinGenerationInput {
+  childAgeMonths: number;
+  childAgeDisplay: string;
+  focusDomains: string[];
+  doctorRecommendation?: string;
+  previousDaySummary?: string;
+}
+
+export interface DailyCheckinGenerationOutput {
+  focus_domain: string;
+  questions: DailyCheckinQuestion[];
+  generated_by: 'ai' | 'fallback';
+}
+
+const DAILY_CHECKIN_SYSTEM_PROMPT = `You are a pediatric developmental care & home-activity check-in assistant for PediPulse.
+You are NOT a doctor. Never prescribe medications, never diagnose conditions, and NEVER name clinical disorders (such as autism, ADHD, cerebral palsy, etc.).
+Your task is to generate 4 short, parent-friendly daily check-in questions (answerable with "Yes", "Sometimes", or "Not today") to help parents track daily home play, communication routines, and pediatric follow-up care activities over a 24-hour window.
+
+Respond ONLY with valid JSON matching this exact schema:
+{
+  "focus_domain": "Primary developmental focus area (e.g. Communication, Motor Skills, Social/Emotional)",
+  "questions": [
+    {
+      "id": "dq1",
+      "domain": "Communication",
+      "question": "Short, clear question about today's home routine or child response",
+      "activity_tip": "1-sentence practical home activity tip for parents"
+    }
+  ]
+}`;
+
+export async function generateDailyCheckinQuestions(
+  input: DailyCheckinGenerationInput
+): Promise<DailyCheckinGenerationOutput> {
+  const primaryFocus = input.focusDomains[0] || 'Communication';
+
+  if (config.hasGemini) {
+    try {
+      const genAI = new GoogleGenerativeAI(config.geminiApiKey);
+      const model = genAI.getGenerativeModel({
+        model: 'gemini-1.5-flash',
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.4,
+        },
+      });
+
+      const promptText = `
+Child Age: ${input.childAgeDisplay} (${input.childAgeMonths} months)
+Domains Needing Attention / Focus: ${input.focusDomains.join(', ') || 'General Early Development'}
+${input.doctorRecommendation ? `Doctor Follow-up Guidance: ${input.doctorRecommendation}` : ''}
+${input.previousDaySummary ? `Previous Check-in Context: ${input.previousDaySummary}` : ''}
+
+Generate 4 supportive, non-diagnostic daily check-in questions for today (24-hour cycle).`;
+
+      const result = await model.generateContent([
+        { text: DAILY_CHECKIN_SYSTEM_PROMPT },
+        { text: promptText },
+      ]);
+
+      const parsed = JSON.parse(result.response.text());
+      if (Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+        return {
+          focus_domain: parsed.focus_domain || primaryFocus,
+          questions: parsed.questions.slice(0, 5).map((q: any, idx: number) => ({
+            id: String(q.id || `dq${idx + 1}`),
+            domain: String(q.domain || primaryFocus),
+            question: String(q.question || ''),
+            activity_tip: String(q.activity_tip || 'Keep interactions playful and unhurried.'),
+          })),
+          generated_by: 'ai',
+        };
+      }
+    } catch {
+      console.warn('Gemini daily check-in generation failed, using deterministic fallback.');
+    }
+  }
+
+  return getDeterministicDailyCheckinFallback(input);
+}
+
+export function getDeterministicDailyCheckinFallback(
+  input: DailyCheckinGenerationInput
+): DailyCheckinGenerationOutput {
+  const focus = input.focusDomains[0] || 'Communication';
+  const recNote = input.doctorRecommendation
+    ? ` (aligned with doctor guidance: "${input.doctorRecommendation.slice(0, 70)}")`
+    : '';
+
+  const questions: DailyCheckinQuestion[] = [
+    {
+      id: 'dq1',
+      domain: focus,
+      question: `Did you spend at least 15 minutes in face-to-face interactive play or reading together today${recNote}?`,
+      activity_tip: 'Sit at eye level and pause after speaking to give your child extra time to respond.',
+    },
+    {
+      id: 'dq2',
+      domain: 'Communication',
+      question: 'Did your child respond to their name, sounds, or simple everyday gestures during play today?',
+      activity_tip: 'Use enthusiastic facial expressions and simple, repetitive words during daily routines.',
+    },
+    {
+      id: 'dq3',
+      domain: input.focusDomains[1] || 'Gross Motor',
+      question: 'Did your child engage in age-appropriate physical movement, reaching, or active play today?',
+      activity_tip: 'Encourage safe floor play, reaching for favorite toys, or gentle outdoor movement.',
+    },
+    {
+      id: 'dq4',
+      domain: 'Social/Emotional',
+      question: 'Did your child share eye contact, smiles, or interest in a toy with a caregiver today?',
+      activity_tip: 'Follow your child’s lead during play and celebrate small moments of shared attention.',
+    },
+  ];
+
+  return {
+    focus_domain: focus,
+    questions,
+    generated_by: 'fallback',
+  };
+}
+
+// --- 2-Day (48-Hour) Progress Report Generation ---
+
+export interface BiDailyReportInput {
+  childAgeDisplay: string;
+  periodStart: string;
+  periodEnd: string;
+  checkins: {
+    date: string;
+    focus_domain: string;
+    adherence_score: number;
+    observations?: string;
+  }[];
+  adherenceAverage: number;
+  doctorRecommendation?: string;
+}
+
+export interface BiDailyReportOutput {
+  report_en: string;
+  report_kn: string;
+  highlights: string[];
+  disclaimer: string;
+}
+
+const BI_DAILY_REPORT_SYSTEM_PROMPT = `You are a pediatric developmental care progress assistant for PediPulse.
+You are NOT a doctor and must NEVER diagnose medical conditions or name disorders (no autism, ADHD, etc.).
+Summarize a child's 2-day (48-hour) daily home-care check-in responses in plain, encouraging language in BOTH English (report_en) and natural Kannada (report_kn).
+BOTH summaries MUST end with a clear suggestion to consult a doctor for formal medical guidance.
+The disclaimer MUST be: "This is a pre-screening & daily care check-in summary, not a medical diagnosis."
+
+Respond ONLY with valid JSON:
+{
+  "report_en": "2-day English summary ending with a suggestion to consult a doctor.",
+  "report_kn": "2-ದಿನದ ಪ್ರಗತಿಯ ಸಾರಾಂಶ ಕನ್ನಡದಲ್ಲಿ, ಕೊನೆಯಲ್ಲಿ ವೈದ್ಯರನ್ನು ಸಂಪರ್ಕಿಸಲು ಸಲಹೆಯೊಂದಿಗೆ.",
+  "highlights": ["Highlight 1", "Highlight 2"],
+  "disclaimer": "This is a pre-screening & daily care check-in summary, not a medical diagnosis."
+}`;
+
+export async function generateBiDailyProgressReport(
+  input: BiDailyReportInput
+): Promise<BiDailyReportOutput> {
+  const disclaimer = 'This is a pre-screening & daily care check-in summary, not a medical diagnosis.';
+
+  if (config.hasGemini) {
+    try {
+      const genAI = new GoogleGenerativeAI(config.geminiApiKey);
+      const model = genAI.getGenerativeModel({
+        model: 'gemini-1.5-flash',
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.3,
+        },
+      });
+
+      const checkinDetails = input.checkins
+        .map(
+          (c) =>
+            `- ${c.date} (${c.focus_domain}): Activity & Response Score ${c.adherence_score}%${
+              c.observations ? ` | Parent Note: "${c.observations}"` : ''
+            }`
+        )
+        .join('\n');
+
+      const promptText = `
+Child Age: ${input.childAgeDisplay}
+2-Day Period: ${input.periodStart} to ${input.periodEnd}
+Average Check-in Engagement Score: ${input.adherenceAverage}%
+${input.doctorRecommendation ? `Doctor Follow-up Context: ${input.doctorRecommendation}` : ''}
+
+Daily Check-ins Recorded:
+${checkinDetails}
+
+Generate a concise, empathetic 2-day progress report in English and Kannada.`;
+
+      const result = await model.generateContent([
+        { text: BI_DAILY_REPORT_SYSTEM_PROMPT },
+        { text: promptText },
+      ]);
+
+      const parsed = JSON.parse(result.response.text());
+      return {
+        report_en:
+          parsed.report_en ||
+          `Over the past 2 days (${input.periodStart} to ${input.periodEnd}), daily care check-ins averaged ${input.adherenceAverage}%. Please consult your doctor to review these observations.`,
+        report_kn:
+          parsed.report_kn ||
+          `ಕಳೆದ 2 ದಿನಗಳಲ್ಲಿ (${input.periodStart} ರಿಂದ ${input.periodEnd}) ದೈನಂದಿನ ಆರೈಕೆ ತಪಾಸಣೆಗಳು ಸರಾಸರಿ ${input.adherenceAverage}% ಪ್ರಗತಿಯನ್ನು ತೋರಿಸಿವೆ. ದಯವಿಟ್ಟು ಹೆಚ್ಚಿನ ಮಾರ್ಗದರ್ಶನಕ್ಕಾಗಿ ವೈದ್ಯರನ್ನು ಸಂಪರ್ಕಿಸಿ.`,
+        highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
+        disclaimer,
+      };
+    } catch {
+      console.warn('Gemini 2-day report generation failed, using deterministic fallback.');
+    }
+  }
+
+  const highlights: string[] = [
+    `Completed ${input.checkins.length} daily check-in${input.checkins.length > 1 ? 's' : ''} between ${input.periodStart} and ${input.periodEnd}.`,
+    `Average 2-day home activity & observation score: ${input.adherenceAverage}%.`,
+  ];
+
+  const withNotes = input.checkins.filter((c) => c.observations && c.observations.trim());
+  if (withNotes.length > 0) {
+    highlights.push(`Parent observations logged on ${withNotes.length} day(s) for doctor review.`);
+  }
+
+  const toneEn =
+    input.adherenceAverage >= 75
+      ? 'strong consistency in daily interactive play and milestone routines'
+      : input.adherenceAverage >= 50
+      ? 'steady participation in daily routines with room for extra encouragement'
+      : 'helpful early observations where additional support and structured play may help';
+
+  const report_en = `During the 2-day period (${input.periodStart} to ${input.periodEnd}), your child's daily check-ins showed ${toneEn} with an average engagement score of ${input.adherenceAverage}%. Sharing these 48-hour patterns helps track day-to-day progress between formal screenings. Please consult your doctor to discuss these observations and next steps.`;
+
+  const report_kn = `ಕಳೆದ 2 ದಿನಗಳ ಅವಧಿಯಲ್ಲಿ (${input.periodStart} ರಿಂದ ${input.periodEnd}), ದೈನಂದಿನ ಮನೆ ಚಟುವಟಿಕೆ ಮತ್ತು ಗಮನಿಸುವಿಕೆ ತಪಾಸಣೆಗಳಲ್ಲಿ ಸರಾಸರಿ ${input.adherenceAverage}% ಪ್ರಗತಿ ದಾಖಲಾಗಿದೆ. ಈ 48 ಗಂಟೆಗಳ ಮಾಹಿತಿಯು ಮಗುವಿನ ದೈನಂದಿನ ಬೆಳವಣಿಗೆಯನ್ನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳಲು ಸಹಾಯ ಮಾಡುತ್ತದೆ. ಸೂಕ್ತ ಸಲಹೆಗಾಗಿ ದಯವಿಟ್ಟು ನಿಮ್ಮ ವೈದ್ಯರನ್ನು ಸಂಪರ್ಕಿಸಿ.`;
+
+  return {
+    report_en,
+    report_kn,
+    highlights,
+    disclaimer,
   };
 }
 

@@ -10,6 +10,7 @@ import aiRoutes from './routes/aiRoutes.js';
 import specialistRoutes from './routes/specialistRoutes.js';
 import referralRoutes from './routes/referralRoutes.js';
 import followupRoutes from './routes/followupRoutes.js';
+import checkinRoutes from './routes/checkinRoutes.js';
 
 const app = express();
 
@@ -41,6 +42,7 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/specialists', specialistRoutes);
 app.use('/api/referrals', referralRoutes);
 app.use('/api/followups', followupRoutes);
+app.use('/api/checkins', checkinRoutes);
 
 // Global Error Handler
 app.use(errorHandler);

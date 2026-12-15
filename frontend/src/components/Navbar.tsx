@@ -21,7 +21,7 @@ export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [demoDropdownOpen, setDemoDropdownOpen] = useState(false);
 
-  const handleRoleSwitch = async (role: 'parent' | 'doctor' | 'admin') => {
+  const handleRoleSwitch = async (role: 'parent' | 'doctor') => {
     setDemoDropdownOpen(false);
     await loginWithDemo(role);
     if (role === 'doctor') {
@@ -122,13 +122,6 @@ export const Navbar: React.FC = () => {
                   >
                     <span>Doctor (Dr. Ananya Rao)</span>
                     {user?.role === 'doctor' && <span className="text-[10px] font-bold text-teal-600">Active</span>}
-                  </button>
-                  <button
-                    onClick={() => handleRoleSwitch('admin')}
-                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-900 flex items-center justify-between"
-                  >
-                    <span>Admin (Coordinator)</span>
-                    {user?.role === 'admin' && <span className="text-[10px] font-bold text-teal-600">Active</span>}
                   </button>
                 </div>
               )}

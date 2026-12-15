@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Activity, Mail, Lock, ArrowRight, ShieldCheck, Users, HeartHandshake, Stethoscope } from 'lucide-react';
+import { Activity, Mail, Lock, ArrowRight, Users, Stethoscope } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const { loginWithSupabase, loginWithDemo, isLoading } = useAuth();
@@ -21,7 +21,7 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleDemoLogin = async (role: 'parent' | 'doctor' | 'admin') => {
+  const handleDemoLogin = async (role: 'parent' | 'doctor') => {
     setError(null);
     try {
       await loginWithDemo(role);
@@ -57,7 +57,7 @@ export const LoginPage: React.FC = () => {
             Instant Login
           </span>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => handleDemoLogin('parent')}
@@ -73,14 +73,6 @@ export const LoginPage: React.FC = () => {
           >
             <Stethoscope className="w-4 h-4 text-teal-600" />
             <span>Doctor</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDemoLogin('admin')}
-            className="p-2.5 bg-white hover:bg-teal-50 border border-amber-200 hover:border-teal-300 rounded-xl text-xs font-bold text-slate-800 hover:text-teal-900 transition flex flex-col items-center gap-1 shadow-2xs"
-          >
-            <ShieldCheck className="w-4 h-4 text-teal-600" />
-            <span>Admin</span>
           </button>
         </div>
       </div>

@@ -1,9 +1,13 @@
 import {
   AIExplanation,
   AvailabilitySlot,
+  BiDailyReport,
   Child,
   ChildDoctorNote,
   ChildProgressData,
+  DailyCheckinAnswerItem,
+  DailyCheckinResponse,
+  DailyCheckinSet,
   Followup,
   Referral,
   Screening,
@@ -33,7 +37,7 @@ async function handleResponse<T>(res: Response): Promise<T> {
 
 export const api = {
   // Auth
-  async demoLogin(role: 'parent' | 'doctor' | 'admin' | 'specialist'): Promise<{
+  async demoLogin(role: 'parent' | 'doctor' | 'specialist'): Promise<{
     token: string;
     user: UserProfile;
   }> {
@@ -315,6 +319,53 @@ export const api = {
     { child: Child; referral: Referral; sessionCount: number; lastScreeningDate?: string }[]
   > {
     const res = await fetch(`${API_BASE}/screening/doctor/connected-children`, {
+      headers: getAuthHeaders(),
+    });
+    return handleResponse(res);
+  },
+
+  // 24-Hour Daily Check-ins & 2-Day Progress Reports
+  async getDailyCheckin(childId: string): Promise<{
+    today_set: DailyCheckinSet;
+    history: DailyCheckinSet[];
+    next_generation_at: string;
+    disclaimer: string;
+  }> {
+    const res = await fetch(`${API_BASE}/checkins/${childId}`, {
+      headers: getAuthHeaders(),
+    });
+    return handleResponse(res);
+  },
+
+  async submitDailyCheckin(
+    childId: string,
+    payload: {
+      checkin_set_id: string;
+      answers: DailyCheckinAnswerItem[];
+      parent_observations?: string;
+    }
+  ): Promise<{
+    response: DailyCheckinResponse;
+    adherence_score: number;
+    message: string;
+  }> {
+    const res = await fetch(`${API_BASE}/checkins/${childId}/submit`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(res);
+  },
+
+  async getBiDailyReport(childId: string): Promise<{
+    ready: boolean;
+    completed_count?: number;
+    required_count?: number;
+    message?: string;
+    report?: BiDailyReport;
+    past_reports: BiDailyReport[];
+  }> {
+    const res = await fetch(`${API_BASE}/checkins/${childId}/bi-daily-report`, {
       headers: getAuthHeaders(),
     });
     return handleResponse(res);

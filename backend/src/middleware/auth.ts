@@ -38,11 +38,6 @@ export async function authMiddleware(
     next();
     return;
   }
-  if (token === 'demo-admin') {
-    req.user = mockProfiles[2];
-    next();
-    return;
-  }
 
   // Live Supabase token verification if configured
   if (supabase) {
@@ -100,7 +95,7 @@ export function requireRole(allowedRoles: UserRole[]) {
       res.status(401).json({ error: 'Unauthorized.' });
       return;
     }
-    if (!allowedRoles.includes(req.user.role) && req.user.role !== 'admin') {
+    if (!allowedRoles.includes(req.user.role)) {
       res.status(403).json({
         error: 'Access denied. You do not have permission to perform this action.',
       });

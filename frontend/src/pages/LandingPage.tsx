@@ -19,7 +19,7 @@ export const LandingPage: React.FC = () => {
   const { user, loginWithDemo } = useAuth();
   const navigate = useNavigate();
 
-  const handleDemoAccess = async (role: 'parent' | 'doctor' | 'admin') => {
+  const handleDemoAccess = async (role: 'parent' | 'doctor') => {
     await loginWithDemo(role);
     if (role === 'doctor') {
       navigate('/doctor/dashboard');
@@ -78,7 +78,7 @@ export const LandingPage: React.FC = () => {
               <p className="text-xs text-amber-800/90 mb-3">
                 Instantly explore the end-to-end workflow with pre-seeded children, questionnaires, and doctors:
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   onClick={() => handleDemoAccess('parent')}
                   className="px-3 py-2 bg-white hover:bg-teal-50 border border-amber-200 hover:border-teal-300 rounded-xl text-xs font-bold text-slate-800 hover:text-teal-900 transition flex items-center justify-center gap-1.5 shadow-xs"
@@ -92,13 +92,6 @@ export const LandingPage: React.FC = () => {
                 >
                   <Stethoscope className="w-3.5 h-3.5 text-teal-600" />
                   Try Doctor
-                </button>
-                <button
-                  onClick={() => handleDemoAccess('admin')}
-                  className="px-3 py-2 bg-white hover:bg-teal-50 border border-amber-200 hover:border-teal-300 rounded-xl text-xs font-bold text-slate-800 hover:text-teal-900 transition flex items-center justify-center gap-1.5 shadow-xs"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
-                  Try Admin
                 </button>
               </div>
             </div>

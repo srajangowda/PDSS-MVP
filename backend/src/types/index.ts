@@ -1,4 +1,4 @@
-export type UserRole = 'parent' | 'doctor' | 'admin';
+export type UserRole = 'parent' | 'doctor';
 
 export interface UserProfile {
   id: string;
@@ -193,5 +193,57 @@ export interface ChildProgressData {
     doctor_id?: string;
   };
   doctor_notes: ChildDoctorNote[];
+}
+
+export type DailyCheckinAnswerChoice = 'yes' | 'sometimes' | 'not_today';
+
+export interface DailyCheckinQuestion {
+  id: string;
+  domain: string;
+  question: string;
+  activity_tip: string;
+}
+
+export interface DailyCheckinSet {
+  id: string;
+  child_id: string;
+  target_date: string;
+  focus_domain: string;
+  questions: DailyCheckinQuestion[];
+  status: 'pending' | 'completed';
+  generated_by: 'ai' | 'fallback';
+  created_at: string;
+  response?: DailyCheckinResponse;
+}
+
+export interface DailyCheckinAnswerItem {
+  question_id: string;
+  answer: DailyCheckinAnswerChoice;
+}
+
+export interface DailyCheckinResponse {
+  id: string;
+  checkin_set_id: string;
+  child_id: string;
+  answers: DailyCheckinAnswerItem[];
+  adherence_score: number;
+  parent_observations: string;
+  submitted_at: string;
+}
+
+export interface BiDailyReport {
+  id: string;
+  child_id: string;
+  period_start: string;
+  period_end: string;
+  checkin_set_ids: string[];
+  session_hash: string;
+  adherence_average: number;
+  report_en: string;
+  report_kn: string;
+  highlights: string[];
+  disclaimer: string;
+  created_at: string;
+  cached?: boolean;
 }
 

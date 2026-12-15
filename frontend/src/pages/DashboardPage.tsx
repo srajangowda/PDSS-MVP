@@ -5,6 +5,7 @@ import { api } from '../services/api';
 import { Child, Referral, Followup, Screening } from '../types';
 import { CardSkeleton } from '../components/LoadingSkeleton';
 import { EmptyState } from '../components/EmptyState';
+import { DailyCheckinCard } from '../components/DailyCheckinCard';
 import {
   Users,
   Activity,
@@ -27,6 +28,7 @@ export const DashboardPage: React.FC = () => {
   const [referrals, setReferrals] = useState<Referral[]>([]);
   const [followups, setFollowups] = useState<Followup[]>([]);
   const [childLatestScreenings, setChildLatestScreenings] = useState<Record<string, Screening | null>>({});
+  const [selectedCheckinChildId, setSelectedCheckinChildId] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -167,6 +169,37 @@ export const DashboardPage: React.FC = () => {
           <p className="text-[11px] text-slate-400">Upcoming milestone check-ins</p>
         </div>
       </div>
+
+      {/* 24-Hour AI Daily Check-in & 2-Day Report */}
+      {!isLoading && children.length > 0 && (() => {
+        const activeChild = children.find((c) => c.id === selectedCheckinChildId) || children[0];
+        return (
+          <div className="space-y-3">
+            {children.length > 1 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  Daily Check-in Child:
+                </span>
+                {children.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setSelectedCheckinChildId(c.id)}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold border transition ${
+                      activeChild.id === c.id
+                        ? 'bg-teal-600 text-white border-teal-600'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-teal-300'
+                    }`}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <DailyCheckinCard childId={activeChild.id} childName={activeChild.name} />
+          </div>
+        );
+      })()}
 
       {/* Children Section */}
       <div className="space-y-4">

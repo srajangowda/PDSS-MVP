@@ -35,7 +35,7 @@
 - **Referral Workflow:** Complete 5-stage progress pipeline (`Screening` → `Referral` → `Appointment` → `Assessment` → `Follow-up`).
 - **Doctor Consultation Portal:** Clinical view enabling pediatric doctors to review summaries with protected patient PII, confirm appointments, or coordinate consultations.
 - **Follow-up Reminders:** Dedicated check-in tracking with one-click completion.
-- **1-Click Demo Persona Switcher:** Built-in switcher allowing judges to instantly evaluate Parent, Doctor, and Admin roles.
+- **1-Click Demo Persona Switcher:** Built-in switcher allowing judges to instantly evaluate Parent and Doctor roles.
 
 ---
 

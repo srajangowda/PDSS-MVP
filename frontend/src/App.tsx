@@ -37,7 +37,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; allowedRoles?: strin
     return <Navigate to="/login" replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role) && user.role !== 'admin') {
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -86,7 +86,7 @@ function AppRoutes() {
           <Route
             path="/children/:id/progress"
             element={
-              <ProtectedRoute allowedRoles={['parent', 'doctor', 'admin']}>
+              <ProtectedRoute allowedRoles={['parent', 'doctor']}>
                 <ChildProgressPage />
               </ProtectedRoute>
             }
@@ -141,7 +141,7 @@ function AppRoutes() {
           <Route
             path="/doctor/dashboard"
             element={
-              <ProtectedRoute allowedRoles={['doctor', 'admin']}>
+              <ProtectedRoute allowedRoles={['doctor']}>
                 <SpecialistDashboardPage />
               </ProtectedRoute>
             }

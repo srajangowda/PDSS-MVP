@@ -5,8 +5,11 @@ import {
   AIExplanation,
   AIProgressSummary,
   AvailabilitySlot,
+  BiDailyReport,
   Child,
   ChildDoctorNote,
+  DailyCheckinResponse,
+  DailyCheckinSet,
   Followup,
   Referral,
   Screening,
@@ -40,13 +43,6 @@ export const mockProfiles: UserProfile[] = [
     name: 'Dr. Ananya Rao',
     email: 'doctor@pedipulse.org',
     role: 'doctor',
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: '44444444-4444-4444-4444-444444444444',
-    name: 'Admin Coordinator',
-    email: 'admin@pedipulse.org',
-    role: 'admin',
     created_at: new Date().toISOString(),
   },
 ];
@@ -308,6 +304,65 @@ export let mockDoctorNotes: ChildDoctorNote[] = [
     updated_at: '2026-10-09T10:00:00.000Z',
   },
 ];
+
+const yesterdayDate = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+
+export let mockDailyCheckinSets: DailyCheckinSet[] = [
+  {
+    id: 'dc111111-1111-1111-1111-111111111111',
+    child_id: 'a1111111-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+    target_date: yesterdayDate,
+    focus_domain: 'Communication',
+    questions: [
+      {
+        id: 'dq1',
+        domain: 'Communication',
+        question: 'Did you spend 15 minutes in face-to-face vocal games or reading aloud today?',
+        activity_tip: 'Pause after naming objects in picture books to encourage imitation.',
+      },
+      {
+        id: 'dq2',
+        domain: 'Communication',
+        question: 'Did Rahul turn or respond when his name was called during quiet play?',
+        activity_tip: 'Call his name from nearby at eye level before starting a favorite game.',
+      },
+      {
+        id: 'dq3',
+        domain: 'Social/Emotional',
+        question: 'Did Rahul point or use gestures/words to show you a toy or object of interest?',
+        activity_tip: 'Respond enthusiastically whenever he points, naming the object clearly.',
+      },
+      {
+        id: 'dq4',
+        domain: 'Gross Motor',
+        question: 'Did Rahul enjoy active floor or outdoor play such as running or kicking a ball?',
+        activity_tip: 'Celebrate balanced movement and take turns rolling or kicking a soft ball.',
+      },
+    ],
+    status: 'completed',
+    generated_by: 'fallback',
+    created_at: new Date(Date.now() - 86400000).toISOString(),
+  },
+];
+
+export let mockDailyCheckinResponses: DailyCheckinResponse[] = [
+  {
+    id: 'dr111111-1111-1111-1111-111111111111',
+    checkin_set_id: 'dc111111-1111-1111-1111-111111111111',
+    child_id: 'a1111111-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+    answers: [
+      { question_id: 'dq1', answer: 'yes' },
+      { question_id: 'dq2', answer: 'sometimes' },
+      { question_id: 'dq3', answer: 'yes' },
+      { question_id: 'dq4', answer: 'yes' },
+    ],
+    adherence_score: 88,
+    parent_observations: 'Enjoyed picture book naming before bedtime; responded faster in a quiet room.',
+    submitted_at: new Date(Date.now() - 80000000).toISOString(),
+  },
+];
+
+export let mockBiDailyReports: BiDailyReport[] = [];
 
 export let mockFollowups: Followup[] = [
   {
@@ -857,22 +912,17 @@ export const store = {
     allowed: boolean;
     isParent: boolean;
     isDoctor: boolean;
-    isAdmin: boolean;
     consentGranted: boolean;
     referral?: Referral;
   }> {
     const child = await this.getChildById(childId);
     if (!child) {
-      return { allowed: false, isParent: false, isDoctor: false, isAdmin: false, consentGranted: false };
-    }
-
-    if (user.role === 'admin') {
-      return { allowed: true, isParent: false, isDoctor: false, isAdmin: true, consentGranted: true };
+      return { allowed: false, isParent: false, isDoctor: false, consentGranted: false };
     }
 
     if (user.role === 'parent') {
       const isParent = child.parent_id === user.id;
-      return { allowed: isParent, isParent, isDoctor: false, isAdmin: false, consentGranted: true };
+      return { allowed: isParent, isParent, isDoctor: false, consentGranted: true };
     }
 
     if (user.role === 'doctor') {
@@ -883,12 +933,192 @@ export const store = {
         allowed,
         isParent: false,
         isDoctor: true,
-        isAdmin: false,
         consentGranted,
         referral: referral || undefined,
       };
     }
 
-    return { allowed: false, isParent: false, isDoctor: false, isAdmin: false, consentGranted: false };
+    return { allowed: false, isParent: false, isDoctor: false, consentGranted: false };
+  },
+
+  // --- Daily Check-ins (24h AI Question Generation) ---
+  async getDailyCheckinSetsForChild(childId: string): Promise<DailyCheckinSet[]> {
+    let sets: DailyCheckinSet[] = [];
+    let responses: DailyCheckinResponse[] = [];
+
+    if (supabase) {
+      const { data: setRows } = await supabase
+        .from('daily_checkin_sets')
+        .select('*')
+        .eq('child_id', childId)
+        .order('target_date', { ascending: false });
+      const { data: respRows } = await supabase
+        .from('daily_checkin_responses')
+        .select('*')
+        .eq('child_id', childId);
+      if (setRows) sets = setRows;
+      if (respRows) responses = respRows;
+    } else {
+      sets = mockDailyCheckinSets
+        .filter((s) => s.child_id === childId)
+        .sort((a, b) => b.target_date.localeCompare(a.target_date));
+      responses = mockDailyCheckinResponses.filter((r) => r.child_id === childId);
+    }
+
+    return sets.map((s) => ({
+      ...s,
+      response: responses.find((r) => r.checkin_set_id === s.id),
+    }));
+  },
+
+  async getDailyCheckinSetByDate(
+    childId: string,
+    targetDate: string
+  ): Promise<DailyCheckinSet | null> {
+    if (supabase) {
+      const { data } = await supabase
+        .from('daily_checkin_sets')
+        .select('*')
+        .eq('child_id', childId)
+        .eq('target_date', targetDate)
+        .limit(1)
+        .single();
+      if (data) {
+        const { data: resp } = await supabase
+          .from('daily_checkin_responses')
+          .select('*')
+          .eq('checkin_set_id', data.id)
+          .limit(1)
+          .single();
+        return { ...data, response: resp || undefined };
+      }
+      return null;
+    }
+
+    const found = mockDailyCheckinSets.find(
+      (s) => s.child_id === childId && s.target_date === targetDate
+    );
+    if (!found) return null;
+    const resp = mockDailyCheckinResponses.find((r) => r.checkin_set_id === found.id);
+    return { ...found, response: resp };
+  },
+
+  async getDailyCheckinSetById(id: string): Promise<DailyCheckinSet | null> {
+    if (supabase) {
+      const { data } = await supabase
+        .from('daily_checkin_sets')
+        .select('*')
+        .eq('id', id)
+        .single();
+      if (data) return data;
+      return null;
+    }
+    return mockDailyCheckinSets.find((s) => s.id === id) || null;
+  },
+
+  async createDailyCheckinSet(
+    set: Omit<DailyCheckinSet, 'id' | 'created_at' | 'response'>
+  ): Promise<DailyCheckinSet> {
+    const created: DailyCheckinSet = {
+      ...set,
+      id: crypto.randomUUID(),
+      created_at: new Date().toISOString(),
+    };
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('daily_checkin_sets')
+        .insert([created])
+        .select()
+        .single();
+      if (!error && data) return data;
+    }
+    mockDailyCheckinSets.unshift(created);
+    return created;
+  },
+
+  async submitDailyCheckinResponse(
+    resp: Omit<DailyCheckinResponse, 'id' | 'submitted_at'>
+  ): Promise<DailyCheckinResponse> {
+    const saved: DailyCheckinResponse = {
+      ...resp,
+      id: crypto.randomUUID(),
+      submitted_at: new Date().toISOString(),
+    };
+
+    if (supabase) {
+      await supabase.from('daily_checkin_responses').insert([saved]);
+      await supabase
+        .from('daily_checkin_sets')
+        .update({ status: 'completed' })
+        .eq('id', resp.checkin_set_id);
+    } else {
+      mockDailyCheckinResponses.unshift(saved);
+      const setIdx = mockDailyCheckinSets.findIndex((s) => s.id === resp.checkin_set_id);
+      if (setIdx !== -1) {
+        mockDailyCheckinSets[setIdx].status = 'completed';
+      }
+    }
+
+    return saved;
+  },
+
+  // --- 2-Day (48-Hour) Progress Reports ---
+  async getBiDailyReportsForChild(childId: string): Promise<BiDailyReport[]> {
+    if (supabase) {
+      const { data } = await supabase
+        .from('bi_daily_reports')
+        .select('*')
+        .eq('child_id', childId)
+        .order('created_at', { ascending: false });
+      if (data) return data;
+    }
+    return mockBiDailyReports
+      .filter((r) => r.child_id === childId)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  },
+
+  async getBiDailyReportByHash(
+    childId: string,
+    sessionHash: string
+  ): Promise<BiDailyReport | null> {
+    if (supabase) {
+      const { data } = await supabase
+        .from('bi_daily_reports')
+        .select('*')
+        .eq('child_id', childId)
+        .eq('session_hash', sessionHash)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .single();
+      if (data) return data;
+    }
+    return (
+      mockBiDailyReports.find(
+        (r) => r.child_id === childId && r.session_hash === sessionHash
+      ) || null
+    );
+  },
+
+  async saveBiDailyReport(
+    report: Omit<BiDailyReport, 'id' | 'created_at' | 'cached'>
+  ): Promise<BiDailyReport> {
+    const saved: BiDailyReport = {
+      ...report,
+      id: crypto.randomUUID(),
+      created_at: new Date().toISOString(),
+    };
+    if (supabase) {
+      await supabase.from('bi_daily_reports').insert([saved]);
+    }
+    mockBiDailyReports.unshift(saved);
+    return saved;
+  },
+
+  async getAllChildren(): Promise<Child[]> {
+    if (supabase) {
+      const { data } = await supabase.from('children').select('*');
+      if (data) return data;
+    }
+    return [...mockChildren];
   },
 };

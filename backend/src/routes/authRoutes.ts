@@ -6,7 +6,7 @@ import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 const router = Router();
 
 const demoLoginSchema = z.object({
-  role: z.enum(['parent', 'doctor', 'admin', 'specialist']),
+  role: z.enum(['parent', 'doctor', 'specialist']),
 });
 
 router.post('/demo-login', (req: Request, res: Response) => {
@@ -23,12 +23,7 @@ router.post('/demo-login', (req: Request, res: Response) => {
     return;
   }
 
-  const token =
-    targetRole === 'parent'
-      ? 'demo-parent'
-      : targetRole === 'doctor'
-      ? 'demo-doctor'
-      : 'demo-admin';
+  const token = targetRole === 'parent' ? 'demo-parent' : 'demo-doctor';
 
   res.json({
     token,
