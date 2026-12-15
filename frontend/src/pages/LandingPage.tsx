@@ -69,7 +69,7 @@ export const LandingPage: React.FC = () => {
               <div className="flex items-center justify-between mb-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                  Hackathon Evaluation — 1-Click Demo Personas
+                   Evaluation — 1-Click Demo Personas
                 </span>
                 <span className="text-[11px] font-semibold text-amber-800 bg-amber-200/60 px-2 py-0.5 rounded-full">
                   No signup required
